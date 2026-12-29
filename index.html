@@ -514,35 +514,35 @@ async function copy(text, done) {
 }
 
 /* ---------- 글자로 된 점수표 (가정통신문 입력칸처럼 표를 못 넣는 곳에 붙이는 용도) ---------- */
-// 칸 경계(|)를 탭 위치에 놓아 글자 폭이 달라도 세로줄이 정확히 맞게 한다.
-// 아래 값은 나이스 가정통신문 입력칸 화면에서 직접 잰 폭(px)
-const TAB = 23.3, SPACES = [2.92, 3.67];
-const textWidth = t => [...t].reduce((w, c) => w + (/[0-9+]/.test(c) ? 7.3 : c === '-' ? 4.5 : c === '|' ? 3.4 : c === '.' ? 3.6 :
-  /[()]/.test(c) ? 4.4 : c === ' ' ? SPACES[1] : c === '·' || c.charCodeAt(0) < 128 ? 7.2 : 12), 0);
+// 나이스 성적표는 출력할 때 '|' 기호를 지우고 탭을 띄어쓰기 한 칸으로 바꾼다.
+// 그래서 한글 자모 'ㅣ', 'ㅡ' 와 띄어쓰기만 쓰고, 화면에서 직접 잰 글자 폭(px)으로 칸을 맞춘다.
+const REPORT = { space: 4.4, han: 13.35, digit: 7.73, '-': 8.09, '+': 8.71, '·': 4.83, '.': 4.34, etc: 7.7 };   // 출력된 성적표 (기준)
+const EDITOR = { space: 3.67, han: 12.06, digit: 7.22, '-': 4.49, '+': 7.5, '·': 6.84, '.': 3.6, etc: 7.2 };    // 나이스 입력칸 (참고)
+const textWidth = (t, f) => [...t].reduce((w, c) => w + (c === ' ' ? f.space : /\d/.test(c) ? f.digit : f[c] || (c.charCodeAt(0) < 128 ? f.etc : f.han)), 0);
 function textTable(s) {
   const c = filled(s), diff = d => d === null ? '' : d > 0 ? '+' + d : String(d);
   const rows = [['구분', ...c.map(x => x.subject)], ['1학기', ...c.map(x => clean(x.v1))],
     ['2학기', ...c.map(x => clean(x.v2))], ['변화', ...c.map(x => diff(x.diff))]];
-  const bar = textWidth('|');
-  const stops = rows[0].map((_, k) => Math.ceil((Math.max(...rows.map(r => textWidth(r[k]))) + bar + 8) / TAB));
-  const cell = (t, k) => {
-    const head = k ? '|' : '', n = stops[k];
-    if (!t) return head + '\t'.repeat(n);
-    const w = textWidth(t), ideal = (n * TAB - textWidth(head) - w) / 2 / SPACES[1];
-    // 글자 끝이 탭 위치에 너무 가까우면 어긋날 수 있으므로, 가운데에 가장 가까우면서 안전한 띄어쓰기 수를 고른다
+  const lines = rows.map(() => ''), spread = a => Math.max(...a) - Math.min(...a);
+  rows[0].forEach((_, k) => {
+    const start = lines.map(l => textWidth(l, REPORT)), start2 = lines.map(l => textWidth(l, EDITOR));
+    const w = rows.map(r => textWidth(r[k], REPORT)), w2 = rows.map(r => textWidth(r[k], EDITOR));
+    const min = Math.max(...rows.map((_, i) => start[i] + w[i])) + REPORT.space * 2.5;
+    // 네 줄의 칸 끝이 가장 가지런해지는 위치를 고른다
     let best = null;
-    for (let lead = k ? 1 : 0; lead < 40; lead++) {
-      const ends = SPACES.map(sp => (textWidth(head) + lead * sp + w) / TAB);
-      if (ends[1] > n - 0.08) break;
-      const safe = Math.floor(ends[0]) === Math.floor(ends[1]) && ends.every(e => e % 1 > 0.08 && e % 1 < 0.92);
-      if (safe && (!best || Math.abs(lead - ideal) < Math.abs(best.lead - ideal))) best = { lead, tabs: n - Math.floor(ends[1]) };
+    for (let end = min; end < min + REPORT.space * 2; end += 0.2) {
+      const pads = rows.map((_, i) => Math.round((end - start[i] - w[i]) / REPORT.space));
+      const cost = spread(pads.map((n, i) => start[i] + w[i] + n * REPORT.space)) +
+                   spread(pads.map((n, i) => start2[i] + w2[i] + n * EDITOR.space)) * 0.3 + (end - min) * 0.08;
+      if (!best || cost < best.cost - 1e-9) best = { cost, pads };
     }
-    if (!best) best = { lead: 1, tabs: Math.max(1, n - Math.floor((textWidth(head) + SPACES[1] + w) / TAB)) };
-    return head + ' '.repeat(best.lead) + t + '\t'.repeat(best.tabs);
-  };
-  const lines = rows.map(r => r.map(cell).join('') + '|');
-  lines.splice(1, 0, '-'.repeat(Math.round(stops.reduce((a, b) => a + b, 0) * TAB / 4.51)));
-  return lines.join('\n');
+    rows.forEach((r, i) => {
+      const n = best.pads[i], left = Math.floor(n / 2);
+      lines[i] += ' '.repeat(left) + r[k] + ' '.repeat(n - left) + (k < r.length - 1 ? 'ㅣ' : '');
+    });
+  });
+  const rule = 'ㅡ'.repeat(Math.round(Math.max(...lines.map(l => textWidth(l, REPORT))) / REPORT.han));
+  return [rule, lines[0], rule, ...lines.slice(1), rule].map(l => l.trimEnd()).join('\n');
 }
 
 /* ---------- 엑셀 다운로드 ---------- */
