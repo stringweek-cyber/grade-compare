@@ -126,7 +126,7 @@ footer{margin-top:32px;font-size:14px;color:var(--sub)}
 
   <section class="panel setting">
     <div class="row"><label for="threshold">몇 점부터 ‘변화’로 볼까요?</label><output id="thresholdOut" for="threshold"></output></div>
-    <input type="range" id="threshold" min="1" max="30" value="6">
+    <input type="range" id="threshold" min="1" max="30" value="9">
     <p id="thresholdHelp"></p>
   </section>
 
@@ -708,7 +708,7 @@ $('btnCopyAllTable').addEventListener('click', () => copyAll(true, '문장과 �
 $('btnExcel').addEventListener('click', downloadExcel);
 $('btnReset').addEventListener('click', () => {
   slots = slots.map(s => ({ ...newSlot(), seq: s.seq + 1 }));
-  $('search').value = ''; $('threshold').value = 6;
+  $('search').value = ''; $('threshold').value = $('threshold').defaultValue;
   renderSlot(0); renderSlot(1); refresh(); window.scrollTo(0, 0);
 });
 $('btnSample').addEventListener('click', () => {
